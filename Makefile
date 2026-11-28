@@ -15,7 +15,7 @@ CFLAGS   := -g -Wall -O3 -ffast-math -mword-relocations -ffunction-sections $(AR
 LDFLAGS  := -specs=3dsx.specs -g $(ARCH) -L$(CTRULIB)/lib
 LIBS     := -lctru -lm
 CC       := arm-none-eabi-gcc
-SRC      := source/main.c source/game.c source/game.h
+SRC      := source/main.c source/game.c source/game.h source/models.inc
 
 all: $(TARGET).3dsx $(TARGET).cia
 
