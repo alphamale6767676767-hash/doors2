@@ -138,6 +138,44 @@ static void mPickup(int type, float an) {
     else if (type == 2) { P_cone(0, 0, .16f, .09f, .12f, 0, 0, 1, 90, 230, 255, 1); P_cone(0, 0, .16f, .09f, .12f, 0, 0, -1, 40, 160, 230, 1); }
     else { P_box(0, 0, .09f, .16f, .08f, .05f, 255, 215, 70, 1); P_box(0, 0, .15f, .12f, .05f, .02f, 255, 240, 140, 1); }
 }
+static void mLeech(float an, float sz) {
+    if (sz < .3f) sz = .3f;
+    for (int i = 0; i < 5; i++) { float r = (.27f - i * .03f) * sz; P_sph(0, -.5f + i * .28f * sz, .5f + .08f * sinf(an * 2 + i), r, r * 1.1f, r, i & 1 ? 128 : 100, i & 1 ? 56 : 44, i & 1 ? 112 : 92, 0); }
+    P_sph(0, .95f * sz - .1f, .5f, .22f * sz, .2f * sz, .2f * sz, 150, 70, 130, 0); for (int k = 0; k < 6; k++) { float a = k * 1.047f; P_cone(cosf(a) * .15f * sz, .98f * sz - .1f, .5f + sinf(a) * .15f * sz, .03f, .16f, 0, 1, 0, 245, 245, 235, 1); }
+}
+static void mPuppet(float an, int di) {
+    float s1 = sinf(an), aL = .35f, aR = .35f, bL = -.25f, bR = .25f;
+    if (di == 0) { aL = aR = 2.8f; } else if (di == 1) { aL = aR = 0.f; } else if (di == 2) { aL = .9f; bL = -1.5f; } else if (di == 3) { aR = .9f; bR = 1.5f; }
+    P_box(0, 0, 1.2f, .2f, .12f, .36f, 150, 92, 72, 0); P_sph(0, 0, 1.85f, .17f, .17f, .19f, 214, 190, 160, 0); P_box(-.06f, .15f, 1.88f, .03f, .012f, .03f, 20, 20, 20, 0); P_box(.06f, .15f, 1.88f, .03f, .012f, .03f, 20, 20, 20, 0);
+    P_limb(-.24f, 0, 1.5f, .75f, .05f, aL, bL, 120, 76, 60, 0, 0); P_limb(.24f, 0, 1.5f, .75f, .05f, aR, bR, 120, 76, 60, 0, 0);
+    P_limb(-.1f, 0, .85f, .8f, .06f, .3f * s1, 0, 96, 60, 48, 0, 0); P_limb(.1f, 0, .85f, .8f, .06f, -.3f * s1, 0, 96, 60, 48, 0, 0);
+    P_box(0, 0, 3.1f, .42f, .03f, .03f, 120, 100, 70, 0); P_box(0, 0, 3.1f, .03f, .3f, .03f, 120, 100, 70, 0);
+    P_box(0, 0, 2.5f, .005f, .005f, .6f, 220, 220, 210, 1); P_box(-.24f, 0, 2.25f, .005f, .005f, .85f, 220, 220, 210, 1); P_box(.24f, 0, 2.25f, .005f, .005f, .85f, 220, 220, 210, 1);
+}
+static void mBell(float swing) {
+    P_box(-.55f, 0, .6f, .05f, .05f, .6f, 90, 64, 40, 0); P_box(.55f, 0, .6f, .05f, .05f, .6f, 90, 64, 40, 0); P_box(0, 0, 1.25f, .6f, .06f, .05f, 100, 72, 44, 0);
+    float e[3]; P_limb(0, 0, 1.2f, .3f, .03f, swing, 0, 80, 70, 50, 0, e);
+    P_sph(e[0], e[1], e[2] - .22f, .3f, .3f, .3f, 214, 170, 70, 0); P_box(e[0], e[1], e[2] - .5f, .34f, .34f, .04f, 190, 150, 60, 0); P_sph(e[0], e[1] + sinf(swing * 3) * .1f, e[2] - .52f, .07f, .07f, .07f, 120, 100, 60, 0);
+}
+static void mAngler(float an) {
+    P_sph(0, 0, .9f, .5f, .9f, .45f, 34, 84, 104, 0); P_cone(0, -.8f, .9f, .3f, .7f, 0, -1, 0, 30, 70, 90, 0); P_box(0, -.2f, 1.4f, .02f, .35f, .12f, 50, 100, 120, 0);
+    for (int i = 0; i < 7; i++) { P_cone(-.36f + i * .12f, .8f, .72f, .035f, .2f, 0, .5f, -1, 245, 245, 235, 1); P_cone(-.36f + i * .12f, .8f, .5f, .035f, .2f, 0, .5f, 1, 245, 245, 235, 1); }
+    P_sph(-.3f, .55f, 1.15f, .09f, .09f, .09f, 245, 245, 200, 1); P_sph(.3f, .55f, 1.15f, .09f, .09f, .09f, 245, 245, 200, 1);
+    float e[3]; P_limb(0, .5f, 1.3f, .8f, .02f, 1.2f + .1f * sinf(an), 0, 60, 90, 100, 0, e); P_sph(e[0], e[1], e[2], .14f, .14f, .14f, 130, 255, 210, 1);
+}
+static void mClock(void) {
+    P_box(0, 0, .9f, .2f, .14f, .9f, 92, 62, 38, 0); P_sph(0, .15f, 1.5f, .12f, .03f, .12f, 240, 236, 216, 1); float e[3]; P_limb(0, .15f, 1.15f, .5f, .012f, sinf(fr * .1f) * .35f, 0, 200, 170, 80, 0, e); P_sph(e[0], e[1], e[2], .06f, .06f, .06f, 230, 190, 70, 1);
+}
+static void mArmchair(void) {
+    P_box(0, 0, .28f, .3f, .3f, .08f, 124, 44, 54, 0); P_box(0, -.26f, .55f, .3f, .05f, .32f, 116, 40, 50, 0); P_box(-.3f, 0, .4f, .05f, .28f, .14f, 110, 38, 48, 0); P_box(.3f, 0, .4f, .05f, .28f, .14f, 110, 38, 48, 0);
+    P_box(-.25f, -.25f, .1f, .03f, .03f, .1f, 70, 44, 30, 0); P_box(.25f, -.25f, .1f, .03f, .03f, .1f, 70, 44, 30, 0); P_box(-.25f, .25f, .1f, .03f, .03f, .1f, 70, 44, 30, 0); P_box(.25f, .25f, .1f, .03f, .03f, .1f, 70, 44, 30, 0);
+}
+static void mBust(void) { P_box(0, 0, .35f, .13f, .13f, .35f, 156, 156, 162, 0); P_sph(0, 0, .86f, .14f, .16f, .18f, 196, 196, 202, 0); P_box(0, .15f, .84f, .02f, .03f, .04f, 170, 170, 176, 0); }
+static void mCandelabra(void) {
+    P_box(0, 0, .03f, .1f, .1f, .03f, 160, 130, 60, 0); P_box(0, 0, .5f, .025f, .025f, .5f, 170, 140, 64, 0);
+    for (int k = -1; k <= 1; k++) { float e[3]; P_limb(0, 0, .95f, .22f, .015f, 0, k * 1.0f, 170, 140, 64, 0, e); P_sph(e[0], e[1], e[2] + .05f, .035f, .035f, .06f, 255, 200, 110, 1); }
+}
+static void mProp(int kind) { switch (kind) { case 0: case 1: case 2: mVase(kind); break; case 4: mClock(); break; case 5: mArmchair(); break; case 6: mBust(); break; default: mCandelabra(); break; } }
 // ---------------- projection + painter's-algorithm rasterizer (depth-tested against wall columns)
 static int cmpPJ(const void *a, const void *b) { float ka = ((const Proj *)a)->key, kb = ((const Proj *)b)->key; return ka < kb ? 1 : (ka > kb ? -1 : 0); }
 static void rasterTri(const Proj *p, const float *zx) {

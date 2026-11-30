@@ -15,8 +15,8 @@ static int RW = 9, RH = 18;
 #define SAVEMAGIC 0x48353030
 #define ENDLESS (diff == 3)
 #define NACH 15
-#define NMON 16
-#define NENT 21
+#define NMON 20
+#define NENT 25
 #define PI 3.14159265f
 
 Save sv; int g_saveDirty = 0;
@@ -45,12 +45,13 @@ static uint8_t map[MAXH][MAXW]; static bool looted[MAXH][MAXW];
 static uint32_t rs = 1;
 static int rnd(int n) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return (int)(rs % (uint32_t)n); }
 
+static float adiff(float a, float b); static bool solidAt(float x, float y);
 static const char *FLOORS[5] = { "THE MANOR", "THE LIBRARY", "THE GREENHOUSE", "THE CELLAR", "THE VOID" };
 static const char *FLORE[5] = { "An old house that forgot its owners.", "Books whisper if you stand too still.", "Plants grow where no sun has been.", "Damp stone. Dripping. Something below.", "The hallway ends. The dark does not." };
 static const char *DIFFN[4] = { "EASY - 5 LIVES", "NORMAL - 3 LIVES", "HARD - 1 LIFE", "ENDLESS" };
-static const char *EVN[NMON] = { "THE LURKER", "THE GLARE", "THE SNARE", "THE WHISPERER", "THE SKITTER", "THE MIMIC", "THE FLOOD", "THE DEVOURER", "THE PENDULUM", "THE GALE", "THE STILL ONE", "THE SWARM", "THE DIMMER", "THE CHOIR", "THE BURROWER", "THE METRONOME" };
-static const char *EVT[NMON] = { "It rushes down the hall. HIDE in a closet!", "A giant eye stares. HOLD L: close eyes.", "A trap button flashes. Press it in time.", "It listens. Do NOT move or press anything.", "It scuttles at you. MASH A 12 times!", "The closet is a lie. Do NOT hide!", "Water rises. TAP the touch screen 10x.", "Hide in a closet AND hold L.", "Press A when the marker is in the green.", "Wind howls. HOLD the arrow shown.", "It moves when unseen. Keep FACING it!", "Bats! HOLD DOWN to duck.", "Lights die. HOLD SELECT: shine your light!", "Its song pulls you in. SPRINT away!", "Cracks spread. Get AWAY from the spot!", "Tick, tock. PRESS A exactly on each beat." };
-static const char *EVH[NMON] = { "RUN TO A CLOSET! (A)", "CLOSE YOUR EYES! HOLD L", "WATCH THE BUTTON PROMPT!", "FREEZE! DO NOTHING!", "GET READY TO MASH A!", "DON'T HIDE! STAY OUT!", "TAP THE TOUCH SCREEN!", "HIDE IN CLOSET + HOLD L!", "TIME YOUR PRESS OF A!", "BRACE AGAINST THE WIND!", "KEEP IT IN VIEW! TURN!", "DUCK! HOLD DOWN!", "BLACKOUT! USE YOUR LIGHT!", "RUN FROM THE SONG! SPRINT!", "MOVE AWAY FROM THE CRACKS!", "PRESS A ON EVERY BEAT!" };
+static const char *EVN[NMON] = { "THE LURKER", "THE GLARE", "THE SNARE", "THE WHISPERER", "THE SKITTER", "THE MIMIC", "THE FLOOD", "THE DEVOURER", "THE PENDULUM", "THE GALE", "THE STILL ONE", "THE SWARM", "THE DIMMER", "THE CHOIR", "THE BURROWER", "THE METRONOME", "THE LEECH", "THE PUPPETEER", "THE TOLLER", "THE ANGLER" };
+static const char *EVT[NMON] = { "It rushes down the hall. HIDE in a closet!", "A giant eye stares. HOLD L: close eyes.", "A trap button flashes. Press it in time.", "It listens. Do NOT move or press anything.", "It scuttles at you. MASH A 12 times!", "The closet is a lie. Do NOT hide!", "Water rises. TAP the touch screen 10x.", "Hide in a closet AND hold L.", "Press A when the marker is in the green.", "Wind howls. HOLD the arrow shown.", "It moves when unseen. Keep FACING it!", "Bats! HOLD DOWN to duck.", "Lights die. HOLD SELECT: shine your light!", "Its song pulls you in. SPRINT away!", "Cracks spread. Get AWAY from the spot!", "Tick, tock. PRESS A exactly on each beat.", "It clamps on. Shake it off: LEFT, RIGHT...", "Watch its hands, then copy the moves.", "The bell tolls. FREEZE when it rings!", "A glowing lure. Do NOT stare at it!" };
+static const char *EVH[NMON] = { "RUN TO A CLOSET! (A)", "CLOSE YOUR EYES! HOLD L", "WATCH THE BUTTON PROMPT!", "FREEZE! DO NOTHING!", "GET READY TO MASH A!", "DON'T HIDE! STAY OUT!", "TAP THE TOUCH SCREEN!", "HIDE IN CLOSET + HOLD L!", "TIME YOUR PRESS OF A!", "BRACE AGAINST THE WIND!", "KEEP IT IN VIEW! TURN!", "DUCK! HOLD DOWN!", "BLACKOUT! USE YOUR LIGHT!", "RUN FROM THE SONG! SPRINT!", "MOVE AWAY FROM THE CRACKS!", "PRESS A ON EVERY BEAT!", "SHAKE IT OFF! ALTERNATE L/R!", "WATCH, THEN COPY THE MOVES!", "FREEZE WHEN THE BELL RINGS!", "LOOK AWAY FROM THE LIGHT!" };
 static const char *BOSSN[5] = { "THE HOLLOW BUTLER", "THE ARCHIVIST", "THE GARDENER", "THE DROWNED KING", "THE VOID WARDEN" };
 static const char *ACHN[NACH] = { "FIRST STEPS", "SURVIVOR", "BUTLER DOWN", "SHOPPER", "SKELETON CREW", "GREEN THUMB", "RICH", "GHOST HUNTER", "ESCAPE ARTIST", "HARD MODE HERO", "NEVER ENDING", "REFRESHED", "PUZZLE MASTER", "TREASURE HUNTER", "COLLECTOR" };
 static const char *ACHD[NACH] = { "Reach room 2", "Dodge 10 monsters in one run", "Beat the first boss", "Buy an item", "Use a skeleton key", "Reach the Greenhouse", "Hold 100 gold", "See every monster", "Beat the game", "Beat the game on HARD", "Reach room 120 in Endless", "Use a fountain", "Solve a lever lock", "Open a treasure chest", "Collect 25 coins in one run" };
@@ -135,6 +136,7 @@ static const char *keyName(uint32_t k) {
 static int nclosets, closets[4][4], layout, nprops, wallVar, doorX, startX, startY, forceLayout = -1, pathN, pathCell[96][2];
 typedef struct { float x, y; int type; } Prop; static Prop props[12];
 static bool pm[MAXH][MAXW]; static int bdist[MAXH][MAXW];
+static int litFrames, leechCount, leechLast, puppetLen, puppetPos, stare, tintId; static uint32_t puppetSeq[6]; static int tintP[3] = { 100, 100, 100 };
 static float chasePts[64][2]; static int chaseN; static float chX, chY, burX = -99, burY = -99; static int beatIdx;
 static void bfs(int sx, int sy) {   // distance field over free cells (map == 0); -1 = unreachable
     static int qx[MAXW * MAXH], qy[MAXW * MAXH]; for (int y = 0; y < MAXH; y++) for (int x = 0; x < MAXW; x++) bdist[y][x] = -1;
@@ -162,6 +164,14 @@ static void layoutBlocks(int L) {
         case 6: { fillRect(1, 1, W - 2, H - 2, 1); for (int y = 1; y < H - 1; y++) for (int x = cx - 1; x <= cx + 1; x++) map[y][x] = 0;
                   for (int y0 = 3, k = 0; y0 < H - 5; y0 += 5, k++) { int dep = 2 + (k & 1); for (int y = y0; y < y0 + 3; y++) { for (int x = cx - 1 - dep; x < cx - 1; x++) if (x > 0) map[y][x] = 0; for (int x = cx + 2; x < cx + 2 + dep; x++) if (x < W - 1) map[y][x] = 0; } } break; }   // comb corridor + alcoves
         case 7: { int n = W * H / 20; for (int i = 0; i < n; i++) { int x = 2 + rnd(W - 5), y = 3 + rnd(H - 7); map[y][x] = 1; map[y][x + 1] = 1; if (rnd(2)) { map[y + 1][x] = 1; map[y + 1][x + 1] = 1; } } break; }   // scattered blocks
+        case 8: fillRect(1, 1, cx - 2, H / 3, 1); fillRect(cx + 2, 1, W - 2, H / 3, 1); fillRect(1, H - 1 - H / 3, cx - 2, H - 2, 1); fillRect(cx + 2, H - 1 - H / 3, W - 2, H - 2, 1); break;   // plus / cross
+        case 9: fillRect(3, 4, W - 4, H - 5, 1); break;                                                                                                                  // ring corridor
+        case 10: for (int y = 4, r = 0; y < H - 4; y += 3, r++) for (int x = 2 + (r & 1) * 2; x < W - 2; x += 4) map[y][x] = 2; break;                                     // staggered pillars
+        case 11: { fillRect(1, 1, W - 2, H - 2, 1); int flip = rnd(2); for (int y = 1; y < H - 1; y++) { int c = 1 + (y - 1) * (W - 6) / (H - 3); if (!flip) c = W - 4 - c; for (int dx = 0; dx < 4; dx++) { int x = c + dx; if (x > 0 && x < W - 1) map[y][x] = 0; } } break; }   // diagonal corridor
+        case 12: { fillRect(1, 1, W - 2, H - 2, 1); for (int y = 1; y < H - 1; y++) for (int x = cx - 1; x <= cx + 1; x++) map[y][x] = 0;
+                   for (int y0 = 2; y0 + 3 < H - 2; y0 += 6) { for (int y = y0; y < y0 + 4; y++) { for (int x = 1; x <= cx - 3; x++) map[y][x] = 0; for (int x = cx + 3; x < W - 1; x++) map[y][x] = 0; }
+                       map[y0 + 1][cx - 2] = 0; map[y0 + 2][cx - 2] = 0; map[y0 + 1][cx + 2] = 0; map[y0 + 2][cx + 2] = 0; } break; }                                    // chambers off a hall
+        case 13: fillRect(1, H / 2 - 2, cx - 2, H / 2 + 2, 1); fillRect(cx + 2, H / 2 - 2, W - 2, H / 2 + 2, 1); break;                                                     // hourglass
         default: break;
     }
 }
@@ -180,10 +190,11 @@ static bool reachableAll(void) {
 static void genRoom(void) {
     static const int WS[4] = { 7, 9, 11, 13 }, HS[5] = { 16, 18, 20, 22, 24 }; bool bossRoom = (room % 20 == 0);
     stKind = shop ? 2 : (locked && !hasKey ? 1 : (chest ? 3 : (fountain ? 4 : 0)));
+    { static const int TT[6][3] = { {100,100,100}, {100,86,66}, {66,82,100}, {70,100,76}, {100,56,56}, {86,66,100} }; int ti = bossRoom ? (rnd(2) ? 4 : 5) : (rnd(100) < 45 ? 0 : 1 + rnd(5)); tintId = ti; for (int k = 0; k < 3; k++) tintP[k] = TT[ti][k]; }
     for (int attempt = 0; attempt < 45; attempt++) {
         RW = WS[rnd(4)]; RH = HS[rnd(5)]; wallVar = rnd(2);
-        int L = bossRoom ? 0 : (attempt > 30 ? 0 : (forceLayout >= 0 ? forceLayout : rnd(8))); if (!bossRoom && forceLayout < 0 && floorOf(room) == 0 && L >= 5 && rnd(2)) L = rnd(5);
-        if (L >= 2 && RW < 9) RW = 9; if (L == 6 && RW < 11) RW = 11; layout = L;
+        int L = bossRoom ? 0 : (attempt > 30 ? 0 : (forceLayout >= 0 ? forceLayout : rnd(floorOf(room) == 0 ? 6 : 14))); if (!bossRoom && forceLayout < 0 && floorOf(room) == 0 && L >= 5 && rnd(2)) L = rnd(5);
+        if (L >= 2 && RW < 9) RW = 9; if ((L == 6 || L == 8 || L == 9 || L == 12 || L == 13) && RW < 11) RW = 11; if (L == 9 && RH < 18) RH = 18; if (L == 12 && RH < 20) RH = 20; layout = L;
         memset(map, 0, sizeof map); memset(looted, 0, sizeof looted); memset(pm, 0, sizeof pm); nclosets = 0; stx = sty = -9; stax_ = stay_ = -1;
         for (int x = 0; x < RW; x++) { map[0][x] = 1; map[RH - 1][x] = 1; } for (int y = 0; y < RH; y++) { map[y][0] = 1; map[y][RW - 1] = 1; }
         layoutBlocks(L);
@@ -211,7 +222,7 @@ static void genRoom(void) {
             pk[npk].type = (room >= 3 && r100 < 10) ? 1 : (r100 < 25 ? 2 : (room >= 15 && r100 < 32 ? 3 : 0)); pk[npk].on = true; npk++; }
         nprops = 0; for (int i = 3; i < pathN - 1 && nprops < 6; i += 4) { props[nprops].x = pathCell[i][0] + .5f; props[nprops].y = pathCell[i][1] + .5f; props[nprops].type = 3; nprops++; }
         for (int i = 0; i < 30 && nprops < 12; i++) { int x = 1 + rnd(RW - 2), y = 2 + rnd(RH - 3); if (map[y][x] || pm[y][x] || bdist[y][x] < 1) continue; bool wallNear = map[y][x - 1] == 1 || map[y][x + 1] == 1 || map[y - 1][x] == 1 || map[y + 1][x] == 1; if (!wallNear) continue;
-            props[nprops].x = x + .5f; props[nprops].y = y + .5f; props[nprops].type = rnd(3); nprops++; }
+            props[nprops].x = x + .5f; props[nprops].y = y + .5f; { static const int PT[7] = { 0, 1, 2, 4, 5, 6, 7 }; props[nprops].type = PT[rnd(7)]; } nprops++; }
         px_ = startX + .5f; py_ = startY + .5f; pa = atan2f(.5f - py_, doorX + .5f - px_); hiding = false; return;
     }
     // (unreachable in practice: layout 0 always succeeds) fallback: simple hall
@@ -228,12 +239,22 @@ static void beginEvent(int e) {
         for (int y = 1; y < RH - 1; y++) for (int x = 1; x < RW - 1; x++) if (bdist[y][x] >= lo && bdist[y][x] <= hi) { cnt++; if (rnd(cnt) == 0) { bx = x; by = y; } }
         if (bx < 0) { int best = -1; for (int y = 1; y < RH - 1; y++) for (int x = 1; x < RW - 1; x++) if (bdist[y][x] > best) { best = bdist[y][x]; bx = x; by = y; } } if (bx < 0) { bx = startX; by = 2; }
         if (ev == EV_STILL) { stillX = bx + .5f; stillY = by + .5f; } else { chX = bx + .5f; chY = by + .5f; } }
+    if (ev == EV_CHOIR) { static int pd[MAXH][MAXW]; bfs((int)px_, (int)py_); memcpy(pd, bdist, sizeof pd);   // only spawn the Choir where there is room to run away from it
+        for (int tries = 0; tries < 30; tries++) { int cx2 = -1, cy2 = -1, cnt2 = 0; for (int y = 1; y < RH - 1; y++) for (int x = 1; x < RW - 1; x++) if (pd[y][x] >= 7 && pd[y][x] <= 14) { cnt2++; if (rnd(cnt2) == 0) { cx2 = x; cy2 = y; } } if (cx2 < 0) break;
+            bfs(cx2, cy2); bool safe = false; for (int y = 0; y < RH && !safe; y++) for (int x = 0; x < RW; x++) if (pd[y][x] >= 0 && bdist[y][x] >= 8 && bdist[y][x] >= pd[y][x] + 6) { safe = true; break; }
+            if (safe) { chX = cx2 + .5f; chY = cy2 + .5f; break; } } }
     if (ev == EV_BURROW) { burX = burY = -99; } if (ev == EV_METRO) beatIdx = 0; chaseN = 0;
+    if (ev == EV_LEECH) { leechCount = 0; leechLast = -1; } if (ev == EV_DIM) litFrames = 0;
+    if (ev == EV_PUPPET) { static const uint32_t PD[4] = { K_UP, K_DOWN, K_LEFT, K_RIGHT }; puppetLen = 4 + (floorOf(room) >= 3); for (int i = 0; i < puppetLen; i++) puppetSeq[i] = PD[rnd(4)]; puppetPos = 0; }
+    if (ev == EV_ANGLER) { bfs((int)px_, (int)py_); int bx = -1, by = -1, cnt = 0, fx2 = -1, fy2 = -1; stare = 0;
+        for (int y = 1; y < RH - 1; y++) for (int x = 1; x < RW - 1; x++) if (bdist[y][x] >= 5 && bdist[y][x] <= 12) { float dxs = x + .5f - px_, dys = y + .5f - py_, dd = hypotf(dxs, dys); if (dd < 4.f) continue; if (fx2 < 0) { fx2 = x; fy2 = y; }
+            if (fabsf(adiff(atan2f(dys, dxs), pa)) > .7f) continue; bool los = true; int n2 = (int)(dd / .15f); for (int q = 1; q < n2; q++) if (solidAt(px_ + dxs * q / n2, py_ + dys * q / n2)) { los = false; break; } if (!los) continue; cnt++; if (rnd(cnt) == 0) { bx = x; by = y; } }
+        if (bx < 0) { bx = fx2 >= 0 ? fx2 : startX; by = fy2 >= 0 ? fy2 : 2; } chX = bx + .5f; chY = by + .5f; }
     sv.seen |= 1 << ev; g_saveDirty = 1; mash = taps = 0; t = 0; state = EVENT;
     if ((sv.seen & ((1 << NMON) - 1)) == ((1 << NMON) - 1)) ach(7);
 }
 static void startEvent(void) {
-    int f = floorOf(room), pool[24], n = 0;
+    int f = floorOf(room), pool[32], n = 0;
     pool[n++] = EV_LURKER; pool[n++] = EV_LURKER;
     if (room >= 6) pool[n++] = EV_SNARE;
     if (room >= 10) pool[n++] = EV_GLARE;
@@ -243,6 +264,10 @@ static void startEvent(void) {
     if (room >= 16) pool[n++] = EV_METRO;
     if (room >= 18) pool[n++] = EV_CHOIR;
     if (room >= 22) pool[n++] = EV_BURROW;
+    if (room >= 9) pool[n++] = EV_LEECH;
+    if (room >= 11) pool[n++] = EV_TOLL;
+    if (room >= 15) pool[n++] = EV_PUPPET;
+    if (room >= 19) pool[n++] = EV_ANGLER;
     if (f >= 1) { pool[n++] = EV_WHISPER; pool[n++] = EV_SKITTER; }
     if (f >= 1 && room >= 25) pool[n++] = EV_PENDULUM;
     if (f >= 2) { pool[n++] = EV_MIMIC; pool[n++] = EV_GALE; }
@@ -333,6 +358,7 @@ static void lootCrate(int x, int y) {
     else if (r < 90) { g = 12 + rnd(10); setMsg("Hidden treasure!"); } else setMsg("Just dust and splinters.");
     if (g) { if (luckyCoin) g = g * 3 / 2; gold += g; }
 }
+static bool losTo(float x, float y) { float dx = x - px_, dy = y - py_, dd = hypotf(dx, dy) + 1e-4f; int n = (int)(dd / .15f); for (int q = 1; q < n; q++) if (solidAt(px_ + dx * q / n, py_ + dy * q / n)) return false; return true; }
 static float adiff(float a, float b) { float d = a - b; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; return d; }
 // ---------------------------------------------------------------- update// ---------------------------------------------------------------- update
 static void doMove(const Input *in) {
@@ -399,7 +425,7 @@ void game_update(const Input *in) {
                     else { state = OPENING; t = 0; hideCool = 15; }
                 }
             }
-            if (state == PLAY && pendingEvent && hypotf(px_ - (startX + .5f), py_ - (startY + .5f)) > 4.5f) { pendingEvent = false; startEvent(); }
+            if (state == PLAY && pendingEvent && hypotf(px_ - (startX + .5f), py_ - (startY + .5f)) > 4.5f) { bfs((int)px_, (int)py_); int nb = 999; for (int i = 0; i < nclosets; i++) { int dd = bdist[closets[i][3]][closets[i][2]]; if (dd >= 0 && dd < nb) nb = dd; } if (nb <= 9) { pendingEvent = false; startEvent(); } }
             if (state == EVENT) {
                 int b = bonus(); t++;
                 switch (ev) {
@@ -418,15 +444,20 @@ void game_update(const Input *in) {
                         if (!seen) { bfs((int)px_, (int)py_); int cx = (int)stillX, cy = (int)stillY; float tx = px_, ty = py_;
                             if (cx >= 0 && cy >= 0 && cx < RW && cy < RH && bdist[cy][cx] > 0) { static const int DX[4] = { 1, -1, 0, 0 }, DY[4] = { 0, 0, 1, -1 }; int bd = bdist[cy][cx], bx = cx, by = cy; for (int k = 0; k < 4; k++) { int nx = cx + DX[k], ny = cy + DY[k]; if (nx >= 0 && ny >= 0 && nx < RW && ny < RH && bdist[ny][nx] >= 0 && bdist[ny][nx] < bd) { bd = bdist[ny][nx]; bx = nx; by = ny; } } tx = bx + .5f; ty = by + .5f; }
                             float ddx = tx - stillX, ddy = ty - stillY, dd = hypotf(ddx, ddy) + 1e-4f; stillX += ddx / dd * .05f; stillY += ddy / dd * .05f; }
-                        if (dist < 1.1f) resolve(false); else if (t >= 300 + b) resolve(true); break; }
-                    case EV_DIM: if (t == 40) buildChase(doorX + .5f, 1.5f, px_, py_); if (t == 220 + b) resolve(light); break;
+                        if (dist < 1.1f && los) resolve(false); else if (t >= 300 + b) resolve(true); break; }
+                    case EV_DIM: if (t == 40) buildChase(doorX + .5f, 1.5f, px_, py_); if (light && t >= 40) litFrames++; if (t == 220 + b) resolve(litFrames >= 45); break;
                     case EV_CHOIR: { if (t >= 30) { bfs((int)chX, (int)chY); int cx = (int)px_, cy = (int)py_; if (cx >= 0 && cy >= 0 && cx < RW && cy < RH && bdist[cy][cx] > 0) { static const int DX[4] = { 1, -1, 0, 0 }, DY[4] = { 0, 0, 1, -1 }; int bd = bdist[cy][cx], bx = cx, by = cy;
                             for (int k = 0; k < 4; k++) { int nx = cx + DX[k], ny = cy + DY[k]; if (nx >= 0 && ny >= 0 && nx < RW && ny < RH && bdist[ny][nx] >= 0 && bdist[ny][nx] < bd) { bd = bdist[ny][nx]; bx = nx; by = ny; } }
                             float ddx = bx + .5f - px_, ddy = by + .5f - py_, dd = hypotf(ddx, ddy) + 1e-4f, nx2 = px_ + ddx / dd * .032f, ny2 = py_ + ddy / dd * .032f; if (!blocked(nx2, py_)) px_ = nx2; if (!blocked(px_, ny2)) py_ = ny2; } }
-                        float dist = hypotf(chX - px_, chY - py_); if (dist < 1.3f) resolve(false); else if (t >= 260 + b) { bfs((int)chX, (int)chY); int dd2 = bdist[(int)py_][(int)px_]; resolve(dd2 >= 8 || dd2 < 0); } break; }
+                        float dist = hypotf(chX - px_, chY - py_); if (dist < 1.3f && losTo(chX, chY)) resolve(false); else if (t >= 260 + b) { bfs((int)chX, (int)chY); int dd2 = bdist[(int)py_][(int)px_], mx = 0; for (int yy = 0; yy < RH; yy++) for (int xx = 0; xx < RW; xx++) if (bdist[yy][xx] > mx) mx = bdist[yy][xx]; int need = mx - 1 < 6 ? mx - 1 : 6; resolve(dd2 >= need || dd2 < 0); } break; }
                     case EV_BURROW: if (t == 50) { burX = px_; burY = py_; } if (t == 230 + b / 2) resolve(hypotf(px_ - burX, py_ - burY) > 2.3f); break;
                     case EV_METRO: { int bt = 60 + 40 * beatIdx, tol = 9 + b / 6; if (down & K_A) { if (abs(t - bt) <= tol) { beatIdx++; if (beatIdx >= 4) resolve(true); } else resolve(false); } else if (t > bt + tol) resolve(false); break; }
                     case EV_SWARM: if (t == 150 + b / 2) resolve((held & K_DOWN) != 0); break;
+                    case EV_LEECH: { int d2 = (down & K_LEFT) ? 0 : ((down & K_RIGHT) ? 1 : -1); if (t >= 20 && d2 >= 0 && d2 != leechLast) { leechLast = d2; leechCount++; } if (leechCount >= 10) resolve(true); else if (t >= 200 + b) resolve(false); break; }
+                    case EV_PUPPET: { int t0 = 40 + puppetLen * 28; uint32_t dp = down & (K_UP | K_DOWN | K_LEFT | K_RIGHT); if (t >= t0 && dp) { if (dp & puppetSeq[puppetPos]) { puppetPos++; if (puppetPos >= puppetLen) resolve(true); } else resolve(false); } else if (t >= t0 + 150 + b) resolve(false); break; }
+                    case EV_TOLL: { bool frz = false; for (int k = 0; k < 3; k++) if (t >= 70 + 60 * k && t <= 98 + 60 * k) frz = true; uint32_t any = down & (K_A | K_B | K_X | K_Y | K_L | K_R | K_UP | K_DOWN | K_LEFT | K_RIGHT); if (frz && (any || usedInput)) resolve(false); else if (t >= 250) resolve(true); break; }
+                    case EV_ANGLER: { float dxs = chX - px_, dys = chY - py_, dd = hypotf(dxs, dys) + 1e-4f; bool los = true; int n2 = (int)(dd / .15f); for (int q = 1; q < n2; q++) if (solidAt(px_ + dxs * q / n2, py_ + dys * q / n2)) { los = false; break; }
+                        bool seen = los && fabsf(adiff(atan2f(dys, dxs), pa)) < .7f; if (t >= 30 && seen) stare++; if (stare > 24) resolve(false); else if (t >= 220 + b) resolve(true); break; }
                     case EV_BOSS: bossStep(down); break;
                 }
             }
@@ -463,7 +494,7 @@ static void render_world(void) {
     float dx = cosf(pa), dy = sinf(pa), plx = -dy * .66f, ply = dx * .66f; int f = floorOf(room), hor = 120 + (int)(sinf(bobPh) * 3);
     static uint8_t rowc[240][3]; static float rowd[240];
     for (int y = 0; y < 240; y++) { float d = y < hor ? 120.f / (hor - y + .5f) : 120.f / (y - hor + .5f); float s = ambK / (1 + d * d * fogK); if (s > 1) s = 1; const int *c = y < hor ? CEC[f] : FLC[f];
-        rowd[y] = d; float yv = 1 - 0.25f * fabsf((y - 120) / 120.f); s *= yv; rowc[y][0] = (uint8_t)c8((int)(c[0] * s * 1.5f)); rowc[y][1] = (uint8_t)c8((int)(c[1] * s * 1.5f)); rowc[y][2] = (uint8_t)c8((int)(c[2] * s * 1.5f)); }
+        rowd[y] = d; float yv = 1 - 0.25f * fabsf((y - 120) / 120.f); s *= yv; rowc[y][0] = (uint8_t)c8((int)(c[0] * s * 1.5f * tintP[0] / 100.f)); rowc[y][1] = (uint8_t)c8((int)(c[1] * s * 1.5f * tintP[1] / 100.f)); rowc[y][2] = (uint8_t)c8((int)(c[2] * s * 1.5f * tintP[2] / 100.f)); }
     const int RAYW = quality ? 4 : 2, NR = 400 / RAYW;
     for (int rx = 0; rx < NR; rx++) {
         float cam = 2.f * rx / NR - 1.f, rdx = dx + plx * cam, rdy = dy + ply * cam; int mx = (int)px_, my = (int)py_;
@@ -474,13 +505,13 @@ static void render_world(void) {
         float perp = side == 0 ? sdx - ddx : sdy - ddy; if (perp < .05f) perp = .05f; for (int k = 0; k < RAYW; k++) zx[rx * RAYW + k] = perp;
         int lineH = (int)(240.f / perp), ds = hor - lineH / 2, de = hor + lineH / 2; float wx = side == 0 ? py_ + perp * rdy : px_ + perp * rdx; wx -= floorf(wx); int tx = (int)(wx * 64); if ((side == 0 && rdx > 0) || (side == 1 && rdy < 0)) tx = 63 - tx;
         int ti = tile == 1 ? (wallVar ? 13 + f : f) : (tile == 5 ? 5 : (tile == 3 ? 6 : (tile == 4 ? 7 : FURN[f])));
-        float sh = ambK / (1 + perp * perp * fogK); if (side) sh *= .8f; if (tile == 2 && looted[my][mx]) sh *= .6f; sh *= 1.f - .35f * cam * cam; int shi = (int)(sh * 256); if (shi > 256) shi = 256;
+        float sh = ambK / (1 + perp * perp * fogK); if (side) sh *= .8f; if (tile == 2 && looted[my][mx]) sh *= .6f; sh *= 1.f - .35f * cam * cam; int shi = (int)(sh * 256); if (shi > 256) shi = 256; int shiR = shi * tintP[0] / 100, shiG = shi * tintP[1] / 100, shiB = shi * tintP[2] / 100;
         float tstep = 64.f / lineH, tpos = ds < 0 ? -ds * tstep : 0; int colf = (int)(256 * (1 - .35f * cam * cam));
         {
             uint8_t *col = FB + (rx * RAYW) * 240 * 3; float tp = tpos;
             for (int y = 0; y < 240; y++) { uint8_t *p = col + (239 - y) * 3;
                 if (y >= ds && y < de) { int tv = (int)tp; tp += tstep; if (tv > 63) tv = 63; if (tile == 5) tv += (int)(doorOpen * 64); int r, g, b;
-                    if (tv > 63) { r = g = b = 0; } else { const uint8_t *tc = &TEX[ti][(tv * 64 + tx) * 3]; r = (tc[0] * shi) >> 8; g = (tc[1] * shi) >> 8; b = (tc[2] * shi) >> 8;
+                    if (tv > 63) { r = g = b = 0; } else { const uint8_t *tc = &TEX[ti][(tv * 64 + tx) * 3]; r = (tc[0] * shiR) >> 8; g = (tc[1] * shiG) >> 8; b = (tc[2] * shiB) >> 8;
                         if (tile == 1 && quality < 2 && ((mx * 7 + my * 3) & 3) == 0) { int ddx2 = tx - 32, ddy2 = tv - 22, d2 = ddx2 * ddx2 + ddy2 * ddy2; float lk = ambK * 1.4f; if (lk > 1.f) lk = 1.f;
                             if (d2 < 10) { r = (int)(255 * lk); g = (int)(214 * lk); b = (int)(140 * lk); } else if (d2 < 120) { int a = (int)((120 - d2) * 1.0f * lk); r += a; g += a * 3 / 4; b += a / 2; if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255; } }
                         if (tile == 5 && tx > 25 && tx < 39 && tv > 4 && tv < 12) { if (locked && !hasKey) { r = 230; g = 30; b = 30; } else { r = 40; g = 220; b = 70; } }
@@ -509,6 +540,11 @@ static void render_world(void) {
         if (ev == EV_CHOIR) for (int k = 0; k < 3; k++) { float a2 = fr * .02f + k * 2.094f, x = chX + cosf(a2) * .6f, y = chY + sinf(a2) * .6f; yawp = atan2f(py_ - y, px_ - x); setM(x, y, .12f + .05f * sinf(fr * .06f + k), yawp, .4f); Mbr = 2.6f; mChoir(fr * .1f + k); }
         if (ev == EV_BURROW) { if (burX > -50) { setM(burX, burY, .01f, 0, 1.f); Mbr = 1.f; P_box(0, 0, 0, .75f, .75f, .004f, 18, 8, 8, 0); for (int k = 0; k < 6; k++) P_box(cosf(k * 1.05f) * .6f, sinf(k * 1.05f) * .6f, .006f, .35f, .02f, .004f, 10, 4, 4, 0); }
             if (t >= 200 && burX > -50) { float hg = (t - 200) / 30.f; if (hg > 1) hg = 1; setM(burX, burY, 0, 0, .55f); Mbr = 3.f; mBurrower(hg, fr * .2f); } }
+        if (ev == EV_LEECH) { float bd = rayDist(pa) - .5f; if (bd > 2.f) bd = 2.f; if (bd < 1.f) bd = 1.f; float x = px_ + fdx * bd, y = py_ + fdy * bd; yawp = atan2f(py_ - y, px_ - x); setM(x, y, .02f, yawp, .5f); Mbr = 3.f; mLeech(fr * .3f, 1.f - leechCount * .08f); }
+        if (ev == EV_PUPPET && t >= 20) { float bd = rayDist(pa) - .6f; if (bd > 4.f) bd = 4.f; if (bd < 1.8f) bd = 1.8f; float x = px_ + fdx * bd, y = py_ + fdy * bd; int t0 = 40 + puppetLen * 28, di = -1; yawp = atan2f(py_ - y, px_ - x);
+            if (t >= 30 && t < t0 && (t - 30) % 28 < 22) { uint32_t k2 = puppetSeq[(t - 30) / 28]; di = k2 == K_UP ? 0 : (k2 == K_DOWN ? 1 : (k2 == K_LEFT ? 2 : 3)); } setM(x, y, 0, yawp, .42f); Mbr = 3.f; mPuppet(fr * .1f, di); }
+        if (ev == EV_TOLL) { float bd = rayDist(pa) - .6f; if (bd > 4.f) bd = 4.f; if (bd < 1.8f) bd = 1.8f; float x = px_ + fdx * bd, y = py_ + fdy * bd; yawp = atan2f(py_ - y, px_ - x); setM(x, y, 0, yawp, .5f); Mbr = 3.f; mBell(sinf(3.14159f * t / 30.f) * .5f); }
+        if (ev == EV_ANGLER && t >= 20) { yawp = atan2f(py_ - chY, px_ - chX); setM(chX, chY, .6f + .08f * sinf(fr * .08f), yawp, .55f); Mbr = 2.5f; mAngler(fr * .15f); }
         if (ev == EV_METRO) { float bd = rayDist(pa) - .6f; if (bd > 3.4f) bd = 3.4f; if (bd < 1.6f) bd = 1.6f; float x = px_ + fdx * bd, y = py_ + fdy * bd; yawp = atan2f(py_ - y, px_ - x); setM(x, y, 0, yawp, .45f); Mbr = 3.f; mMetro(sinf(3.14159f * (t - 60) / 40.f) * .8f); }
         if (ev == EV_WHISPER && t >= 40) { float d = 7.f - (t - 40) * .025f; if (d < 2.6f) d = 2.6f; { float rd = rayDist(pa) - .5f; if (d > rd) d = rd; if (d < 1.2f) d = 1.2f; } float x = px_ + fdx * d, y = py_ + fdy * d; yawp = atan2f(py_ - y, px_ - x); setM(x, y, .04f * sinf(fr * .08f), yawp, .45f); Mbr = 3.f; mWhisper(fr * .1f); }
         if (ev == EV_GLARE && t >= 40) { float d = 12.f - t * .035f; if (d < 3.5f) d = 3.5f; { float rd = rayDist(pa) - .5f; if (d > rd) d = rd; if (d < 1.5f) d = 1.5f; } float x = px_ + fdx * d, y = py_ + fdy * d; yawp = atan2f(py_ - y, px_ - x); setM(x, y, .05f, yawp, .45f); Mbr = 1.8f; mEye(fr * .12f); }
@@ -518,7 +554,7 @@ static void render_world(void) {
     }
     if (quality < 2) for (int i = 0; i < nprops; i++) { const Prop *pp = &props[i]; if (hypotf(pp->x - px_, pp->y - py_) > 15) continue;
         if (pp->type == 3 && hypotf(pp->x - px_, pp->y - py_) < 2.4f) continue;
-        if (pp->type == 3) { setM(pp->x, pp->y, .86f, 0, .55f); mChandelier(fr * .02f); } else { setM(pp->x, pp->y, 0, pp->type * 1.1f, 1.f); mVase(pp->type); } }
+        if (pp->type == 3) { setM(pp->x, pp->y, .86f, 0, .55f); mChandelier(fr * .02f); } else { setM(pp->x, pp->y, 0, pp->type * 1.1f, 1.f); mProp(pp->type); } }
     for (int i = 0; i < npk; i++) if (pk[i].on && hypotf(pk[i].x - px_, pk[i].y - py_) < 16) { setM(pk[i].x, pk[i].y, .04f * sinf(fr * .1f + i), fr * .05f + i, 1.f); mPickup(pk[i].type, 0); }
     flushModels(hor, camz, ambK, fogK, zx);
 }
@@ -534,6 +570,8 @@ static float ambient(void) {
         case EV_MIMIC: k = t < 150 ? ((t / 10) % 2 ? 1.f : .4f) : .3f; break;
         case EV_FLOOD: k = .7f; break; case EV_DEVOUR: k = (t % 12 < 6) ? .25f : .1f; break;
         case EV_DIM: k = light ? .85f : .08f; break; case EV_CHOIR: k = .55f; break; case EV_BURROW: k = .5f; break; case EV_METRO: k = .5f; break;
+        case EV_LEECH: k = .6f; break; case EV_PUPPET: k = .5f; break; case EV_ANGLER: k = .3f; break;
+        case EV_TOLL: { bool fz = false; for (int q = 0; q < 3; q++) if (t >= 70 + 60 * q && t <= 98 + 60 * q) fz = true; k = fz ? .3f : .55f; break; }
         case EV_PENDULUM: k = t < 30 ? ((t / 5) % 2 ? 1.f : .3f) : .6f; break; case EV_GALE: k = .55f; break; default: k = .4f; }
     if (dark) k *= light ? 1.f : .3f;
     return k;
@@ -554,10 +592,15 @@ static void overlays(void) {
         case EV_WHISPER: if (t >= 40) txtc("SHHH... STAY STILL...", 200, 196, 3, 190, 200, 255); break;
         case EV_STILL: txtc("DON'T LOOK AWAY!", 200, 62, 3, 255, 130, 130); break;
         case EV_SWARM: if (t >= 20) txtc("DUCK! HOLD DOWN!", 200, 62, 3, 255, 220, 120); break;
-        case EV_DIM: txtc("BLACKOUT! HOLD SELECT: LIGHT!", 200, 62, 2, 255, 220, 120); break;
+        case EV_DIM: { txtc("BLACKOUT! HOLD SELECT: LIGHT!", 200, 62, 2, 255, 220, 120); int bar = litFrames * 180 / 45; if (bar > 180) bar = 180; box(110, 80, 180, 6, 50, 50, 30, 255); box(110, 80, bar, 6, 255, 230, 110, 255); break; }
         case EV_CHOIR: { txtc("THE SONG PULLS YOU! RUN!", 200, 62, 2, 200, 220, 255); int bar = (int)(hypotf(chX - px_, chY - py_) * 14); if (bar > 180) bar = 180; box(110, 80, 180, 6, 40, 40, 60, 255); box(110, 80, bar, 6, 120, 200, 255, 255); break; }
         case EV_BURROW: if (t >= 50) txtc("GET AWAY FROM THE CRACKS!", 200, 62, 2, 255, 150, 90); break;
         case EV_METRO: { for (int i = 0; i < 4; i++) { int bt = 60 + 40 * i, on = (t >= bt - 9 && t <= bt + 9), dn = i < beatIdx; box(130 + i * 45, 190, 26, 26, dn ? 90 : (on ? 255 : 70), dn ? 230 : (on ? 230 : 70), dn ? 90 : (on ? 70 : 80), 255); } txtc("PRESS A ON EVERY TICK!", 200, 160, 2, 255, 230, 120); break; }
+        case EV_LEECH: { snprintf(b, sizeof b, "SHAKE IT OFF! LEFT-RIGHT  %d/10", leechCount); txtc(b, 200, 62, 2, 255, 150, 220); break; }
+        case EV_PUPPET: { int t0 = 40 + puppetLen * 28; if (t >= 30 && t < t0) { int i = (t - 30) / 28; if (i < puppetLen && (t - 30) % 28 < 22) { uint32_t k2 = puppetSeq[i]; const char *w = k2 == K_UP ? "UP" : (k2 == K_DOWN ? "DOWN" : (k2 == K_LEFT ? "< LEFT" : "RIGHT >")); txtc(w, 200, 80, 6, 255, 230, 90); } txtc("WATCH ITS HANDS...", 200, 62, 2, 255, 255, 255); }
+            else if (t >= t0) { snprintf(b, sizeof b, "NOW COPY IT!  %d/%d", puppetPos, puppetLen); txtc(b, 200, 70, 3, 120, 255, 140); } break; }
+        case EV_TOLL: { bool fz = false; for (int q = 0; q < 3; q++) if (t >= 70 + 60 * q && t <= 98 + 60 * q) fz = true; if (fz) { box(0, 0, 400, 240, 160, 0, 0, 70); txtc("FREEZE!", 200, 80, 7, 255, 255, 255); } else txtc("THE BELL SWINGS...", 200, 62, 2, 255, 220, 150); break; }
+        case EV_ANGLER: { txtc("DON'T STARE AT THE LIGHT!", 200, 62, 2, 150, 255, 220); int bar = stare * 7; if (bar > 168) bar = 168; box(116, 82, 168, 6, 40, 60, 60, 255); box(116, 82, bar, 6, 90, 255, 200, 255); break; }
         case EV_BOSS: { int bn = bossNo() % 5; box(0, 0, 400, 240, 24, 0, 0, 90); txtc(BOSSN[bn], 200, 6, 2, 255, 100, 100);
             if (t < 60) txtc("GET READY!", 200, 170, 3, 255, 255, 255);
             else { box(20, 164, 360 * btime / (btimeMax > 0 ? btimeMax : 1), 6, 220, 40, 40, 255);
@@ -667,7 +710,7 @@ void game_init(uint32_t seed) {
 void game_dbg_info(DbgInfo *d) {
     d->px = px_; d->py = py_; d->pa = pa; d->state = state; d->ev = ev; d->t = t; d->room = room; d->hiding = hiding; d->stkind = stKind; d->stx = stx; d->sty = sty; d->lockType = lockType; d->hasKey = hasKey;
     for (int i = 0; i < 3; i++) d->pat[i] = pat[i]; d->nclosets = nclosets; for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) d->closets[i][k] = closets[i][k];
-    d->lx = doorX + .5f; d->doorx = doorX; d->startx = startX; d->starty = startY; d->stax = stax_; d->stay = stay_; d->layout = layout; d->chx = chX; d->chy = chY; d->burx = burX; d->bury = burY; d->rw = RW; d->rh = RH; d->stillx = stillX; d->stilly = stillY; d->blen = blen; d->bpos = bpos; d->nearSt = hypotf(px_ - (stx + .5f), py_ - (sty + .5f)) < 2.3f; d->locked = locked; d->dark = dark; for (int i = 0; i < 8; i++) d->bseq[i] = bseq[i];
+    d->lx = doorX + .5f; d->doorx = doorX; d->startx = startX; d->starty = startY; d->stax = stax_; d->stay = stay_; d->layout = layout; d->plen = puppetLen; d->ppos = puppetPos; d->leech = leechCount; d->tint = tintId; for (int i = 0; i < 6; i++) d->pseq[i] = puppetSeq[i]; d->chx = chX; d->chy = chY; d->burx = burX; d->bury = burY; d->rw = RW; d->rh = RH; d->stillx = stillX; d->stilly = stillY; d->blen = blen; d->bpos = bpos; d->nearSt = hypotf(px_ - (stx + .5f), py_ - (sty + .5f)) < 2.3f; d->locked = locked; d->dark = dark; for (int i = 0; i < 8; i++) d->bseq[i] = bseq[i];
     d->keyDrawer = 0; for (int i = 0; i < 3; i++) if (drawer[i] == 1) d->keyDrawer = i; d->snareKey = snareKey; d->galeKey = galeKey; d->lives = lives; d->paused = paused; d->coins = coinsRun; d->npk = npk;
 }
 void game_dbg_room(int r, int dif) { diff = dif; maxLives = dif == 0 ? 5 : (dif == 2 ? 1 : 3); if (lives <= 0 || state == TITLE) lives = maxLives; room = r; enterRoom(); if (state == CARD) state = afterCard; pendingEvent = false; msgT = 0; fade = 0; }
@@ -681,7 +724,12 @@ int game_dbg_flee(float fx, float fy, float *wx, float *wy) {
     bfs((int)fx, (int)fy); int cx = (int)px_, cy = (int)py_; *wx = px_; *wy = py_; if (cx < 0 || cy < 0 || cx >= RW || cy >= RH || bdist[cy][cx] < 0) return -1;
     static const int DX[4] = { 1, -1, 0, 0 }, DY[4] = { 0, 0, 1, -1 }; int best = bdist[cy][cx]; for (int k = 0; k < 4; k++) { int nx = cx + DX[k], ny = cy + DY[k]; if (nx >= 0 && ny >= 0 && nx < RW && ny < RH && bdist[ny][nx] > best) { best = bdist[ny][nx]; *wx = nx + .5f; *wy = ny + .5f; } } return bdist[cy][cx];
 }
+int game_dbg_far(float fx, float fy, float *tx, float *ty) {   // far from (fx,fy) but still reachable by the player first (a safe place to flee to)
+    static int pd[MAXH][MAXW]; bfs((int)px_, (int)py_); memcpy(pd, bdist, sizeof pd); bfs((int)fx, (int)fy); int bx = -1, by = -1, best = -1, fb = -1, fx2 = -1, fy2 = -1;
+    for (int y = 0; y < RH; y++) for (int x = 0; x < RW; x++) { if (bdist[y][x] > fb) { fb = bdist[y][x]; fx2 = x; fy2 = y; } if (bdist[y][x] >= 0 && pd[y][x] >= 0 && bdist[y][x] >= pd[y][x] + 2 && bdist[y][x] > best) { best = bdist[y][x]; bx = x; by = y; } }
+    if (bx < 0) { bx = fx2; by = fy2; best = fb; } *tx = bx + .5f; *ty = by + .5f; return best;
+}
 void game_dbg_layout(int l) { forceLayout = l; }
 void game_set_quality(int q) { quality = q < 0 ? 0 : (q > 2 ? 2 : q); }
 void game_dbg_hud(int on) { hudOff = !on; }
-void game_dbg_lock(int l, int lt) { locked = l; lockType = lt; hasKey = false; stKind = l ? 1 : 0; genRoom(); }
+void game_dbg_lock(int l, int lt) { locked = l; lockType = lt; hasKey = false; stKind = l ? 1 : 0; dark = false; genRoom(); }
