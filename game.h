@@ -16,7 +16,11 @@
 #define K_Y (1u<<11)
 #define K_TOUCH (1u<<20)
 enum { EV_LURKER, EV_GLARE, EV_SNARE, EV_WHISPER, EV_SKITTER, EV_MIMIC, EV_FLOOD, EV_DEVOUR, EV_PENDULUM, EV_GALE, EV_STILL, EV_SWARM, EV_DIM, EV_CHOIR, EV_BURROW, EV_METRO, EV_LEECH, EV_PUPPET, EV_TOLL, EV_ANGLER, EV_BOSS };
-typedef struct { int magic, best, bestEndless, deaths, wins, runs, seen, bosses, ach; } Save;
+typedef struct { int magic, best, bestEndless, deaths, wins, runs, seen, bosses, ach, stars, starsTotal, upg[6], soundOff, turn, mods; } Save;
+#define SND_COUNT 17
+#define SND_DRONE 16
+int game_next_sound(void);                         // next queued sound effect id, or -1
+const int16_t *game_sound_data(int id, int *n);    // 22050 Hz mono PCM16 samples for a sound (id 16 = looping ambient drone)
 typedef struct { uint32_t down, held; int tx, ty; int cx, cy; } Input;   // cx,cy: circle pad -156..156 (cy>0 = up)
 extern Save sv;
 extern int g_saveDirty;
@@ -26,7 +30,7 @@ void game_update(const Input *in);
 void game_draw_top(uint8_t *fb);      // 400x240, 3DS native: BGR8, column-major, origin bottom-left
 void game_draw_bottom(uint8_t *fb);   // 320x240, same format
 // debug / trailer hooks
-typedef struct { float px, py, pa; int state, ev, t, room, hiding, stkind, stx, sty, lockType, hasKey, pat[3], closets[4][4], nclosets, blen, bpos, nearSt, locked, dark; unsigned bseq[8]; int rw, rh, keyDrawer, lives, paused, coins, npk; float lx, stillx, stilly, chx, chy, burx, bury; int doorx, startx, starty, stax, stay, layout, plen, ppos, leech, tint; unsigned pseq[6]; uint32_t snareKey, galeKey; } DbgInfo;
+typedef struct { float px, py, pa; int state, ev, t, room, hiding, stkind, stx, sty, lockType, hasKey, pat[3], closets[4][4], nclosets, blen, bpos, nearSt, locked, dark; unsigned bseq[8]; int rw, rh, keyDrawer, lives, paused, coins, npk; float lx, stillx, stilly, chx, chy, burx, bury; int doorx, startx, starty, stax, stay, layout, plen, ppos, leech, tint; unsigned pseq[6]; uint32_t snareKey, galeKey; int gold, bossPhase, runActive, stars; } DbgInfo;
 void game_dbg_info(DbgInfo *d);
 void game_dbg_room(int room, int diff);
 void game_dbg_event(int ev);
